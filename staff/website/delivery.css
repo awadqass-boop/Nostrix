@@ -184,3 +184,13 @@
   .dl-gcard, .dl-cover img, .dl-drop-art i { transition: none; }
   .dl-pill.live i { animation: none; }
 }
+
+/* spending protection */
+.dl-shield { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; align-items: start; }
+.dl-shield h2 { margin: 2px 0 6px !important; }
+.dl-shield p { margin: 0 0 8px; }
+.dl-shield-icon { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 14px; font-size: 22px; background: var(--raised); }
+.dl-shield.on { border: 1px solid color-mix(in srgb, var(--green) 40%, transparent); background: linear-gradient(135deg, var(--green-bg), var(--card)); }
+.dl-shield.paid { border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: linear-gradient(135deg, var(--warn-bg), var(--card)); }
+.dl-allow summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 4px; }
+.dl-allow[open] { display: grid; gap: 8px; justify-items: start; padding-top: 6px; }

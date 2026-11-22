@@ -8,11 +8,14 @@
 // Files are stored as g/<gallery>/<file>/<variant>:  o = original, p = preview (1080p MP4 or 2048 px photo),
 // t = thumbnail (photo) or poster (video). Big files go up in 48 MB parts (Pages accepts up to 100 MB a request).
 import { db, audit, setting } from './db.js';
-import { requireMarketing } from './auth.js';
+import { requireMarketing, requireAdmin } from './auth.js';
 import { fail, now, str, uuid, json } from './util.js';
 
 const GB = 1e9;
 export const CAP_GB_MONTH = 9;
+const USD_PER_GB_MONTH = 0.015;
+const OPS_A_GUARD = 900000;   // free tier: 1,000,000 Class A operations a month
+const OPS_B_GUARD = 9500000;  // free tier: 10,000,000 Class B operations a month
 const FREE_GB_MONTH = 10;
 const SINGLE_MAX = 90 * 1024 * 1024;
 const PART = 48 * 1024 * 1024;
@@ -78,11 +81,11 @@ function dailyBytes(lines, month) {
 const gbDays = (daily) => daily.reduce((s, b) => s + b, 0) / GB;
 
 // Would storing `bytes` from `start` to `end` (UTC days, inclusive) stay inside the cap in every month touched?
-function check(lines, bytes, start, end) {
+function check(lines, bytes, start, end, capGbMonth = CAP_GB_MONTH) {
   const months = [];
   for (let m = start.slice(0, 7); m <= end.slice(0, 7); m = nextMonth(m)) {
     const daily = dailyBytes([...lines, { start, end, use: bytes }], m);
-    const used = gbDays(daily), cap = CAP_GB_MONTH * monthDays(m);
+    const used = gbDays(daily), cap = capGbMonth * monthDays(m);
     months.push({ month: m, gbDays: used, cap, ok: used <= cap + 1e-9 });
   }
   return { ok: months.every((m) => m.ok), months };
@@ -91,6 +94,37 @@ function check(lines, bytes, start, end) {
 function overBudget(result) {
   const bad = result.months.find((m) => !m.ok);
   fail(409, 'overBudget', `This goes over the free storage for ${bad.month}: ${bad.gbDays.toFixed(1)} of ${bad.cap.toFixed(0)} GB-days. Use fewer days, fewer files, or delete an older gallery.`);
+}
+
+// ---------- Spending protection ----------
+// Off by default: nothing may go over the free tier. Only an admin can allow a paid amount, in the hub.
+async function billing(env) {
+  let b = {};
+  try { b = JSON.parse(await setting(env, 'gallery_billing') || '{}'); } catch { b = {}; }
+  const allowPaid = !!b.allowPaid, maxUsd = allowPaid ? Math.min(50, Math.max(0, +b.maxUsd || 0)) : 0;
+  return { allowPaid, maxUsd, by: b.by || null, at: b.at || null };
+}
+async function capOf(env) {
+  const b = await billing(env);
+  return CAP_GB_MONTH + (b.allowPaid ? b.maxUsd / USD_PER_GB_MONTH : 0);
+}
+async function opsNow(env) {
+  return (await db(env).prepare('SELECT a,b FROM r2_ops WHERE month=?').bind(utcDay().slice(0, 7)).first()) || { a: 0, b: 0 };
+}
+async function guardUploads(env) {
+  const [ops, b] = await Promise.all([opsNow(env), billing(env)]);
+  if (!b.allowPaid && ops.a >= OPS_A_GUARD) fail(429, 'opsLimit', "This month's free upload operations are almost used up, so uploads are paused until the 1st to keep R2 free. The owner can allow paid usage in Storage.");
+}
+
+export async function saveBilling(ctx, input) {
+  const user = await requireAdmin(ctx);
+  const allowPaid = !!input.allowPaid;
+  const maxUsd = allowPaid ? Math.round(Math.min(50, Math.max(0, +input.maxUsd || 0)) * 100) / 100 : 0;
+  if (allowPaid && !maxUsd) fail(400, 'maxUsd', 'Set the most you allow per month, between $0.01 and $50.');
+  const value = { allowPaid, maxUsd, by: user.display_name || user.email, at: now() };
+  await db(ctx.env).prepare("INSERT INTO settings(key,value) VALUES('gallery_billing',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value").bind(JSON.stringify(value)).run();
+  await audit(ctx.env, user, 'gallery', allowPaid ? 'Allowed paid storage' : 'Turned the free-only hard limit back on', null, allowPaid ? `Up to $${maxUsd} a month` : null);
+  return { ok: true, billing: await billing(ctx.env) };
 }
 
 export async function budget(ctx) {
@@ -105,12 +139,15 @@ async function budgetData(env) {
   const todayIndex = +today.slice(8, 10) - 1;
   const cur = dailyBytes(lines, month), nxt = dailyBytes(lines, next);
   const ops = await db(env).prepare('SELECT a,b FROM r2_ops WHERE month=?').bind(month).first();
+  const bill = await billing(env), cap = CAP_GB_MONTH + (bill.allowPaid ? bill.maxUsd / USD_PER_GB_MONTH : 0);
+  const overGbMonth = Math.max(0, gbDays(cur) / monthDays(month) - FREE_GB_MONTH);
   return {
+    billing: bill, estimatedUsd: Math.round(overGbMonth * USD_PER_GB_MONTH * 100) / 100, opsGuard: { a: OPS_A_GUARD, b: OPS_B_GUARD },
     today, month, next,
-    capGbMonth: CAP_GB_MONTH, freeGbMonth: FREE_GB_MONTH, maxDays: MAX_DAYS,
+    capGbMonth: cap, freeGbMonth: FREE_GB_MONTH, maxDays: MAX_DAYS,
     storedNow: lines.filter((g) => g.live).reduce((s, g) => s + g.bytes, 0),
-    current: { days: monthDays(month), daily: cur, used: gbDays(cur.slice(0, todayIndex + 1)), committed: gbDays(cur), cap: CAP_GB_MONTH * monthDays(month) },
-    following: { days: monthDays(next), daily: nxt, committed: gbDays(nxt), cap: CAP_GB_MONTH * monthDays(next) },
+    current: { days: monthDays(month), daily: cur, used: gbDays(cur.slice(0, todayIndex + 1)), committed: gbDays(cur), cap: cap * monthDays(month) },
+    following: { days: monthDays(next), daily: nxt, committed: gbDays(nxt), cap: cap * monthDays(next) },
     renews: next + '-01',
     ops: { a: ops?.a || 0, b: ops?.b || 0, freeA: 1e6, freeB: 1e7 },
     storageOn: !!env.GALLERY
@@ -147,12 +184,13 @@ export async function list(ctx) {
 export async function create(ctx, input) {
   const user = await requireMarketing(ctx);
   bucket(ctx.env);
+  await guardUploads(ctx.env);
   const title = str(input.title, 120);
   if (!title) fail(400, 'title', 'Give the gallery a name.');
   const days = clampDays(input.days);
   const planned = int(input.plannedBytes, 0, 2e12) || 0;
   const today = utcDay();
-  const result = check(await timelines(ctx.env), planned, today, utcDay(Date.now() + days * DAY));
+  const result = check(await timelines(ctx.env), planned, today, utcDay(Date.now() + days * DAY), await capOf(ctx.env));
   if (!result.ok) overBudget(result);
   const id = uuid(), stamp = now();
   await db(ctx.env).prepare('INSERT INTO galleries(id,code,title,client,note,status,days,planned_bytes,created_by,created_at,stored_from,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)')
@@ -188,7 +226,7 @@ export async function update(ctx, id, input) {
   let detailText = '';
   if ('days' in input && g.status === 'draft') {
     const days = clampDays(input.days);
-    const r = check(await timelines(ctx.env, id), Math.max(g.bytes, g.planned_bytes || 0), utcDay(Date.parse(g.stored_from)), utcDay(Date.now() + days * DAY));
+    const r = check(await timelines(ctx.env, id), Math.max(g.bytes, g.planned_bytes || 0), utcDay(Date.parse(g.stored_from)), utcDay(Date.now() + days * DAY), await capOf(ctx.env));
     if (!r.ok) overBudget(r);
     sets.push('days=?'); vals.push(days); detailText = days + ' days';
   }
@@ -199,7 +237,7 @@ export async function update(ctx, id, input) {
     const totalDays = Math.ceil((end - Date.parse(g.published_at)) / DAY);
     if (add > 0 && totalDays > MAX_DAYS + 1) fail(400, 'tooLong', `A gallery can stay online for up to ${MAX_DAYS} days.`);
     if (add > 0) {
-      const r = check(await timelines(ctx.env, id), g.bytes, utcDay(Date.parse(g.stored_from)), utcDay(end));
+      const r = check(await timelines(ctx.env, id), g.bytes, utcDay(Date.parse(g.stored_from)), utcDay(end), await capOf(ctx.env));
       if (!r.ok) overBudget(r);
     }
     sets.push('expires_at=?'); vals.push(new Date(end).toISOString());
@@ -222,7 +260,7 @@ export async function publish(ctx, id, input) {
   if (!ready) fail(400, 'empty', 'Upload at least one file first.');
   const days = clampDays(input.days ?? g.days);
   const expires = Date.now() + days * DAY;
-  const r = check(await timelines(ctx.env, id), g.bytes, utcDay(Date.parse(g.stored_from)), utcDay(expires));
+  const r = check(await timelines(ctx.env, id), g.bytes, utcDay(Date.parse(g.stored_from)), utcDay(expires), await capOf(ctx.env));
   if (!r.ok) overBudget(r);
   const stamp = now();
   await db(ctx.env).prepare("UPDATE galleries SET status='live', days=?, published_at=?, expires_at=?, planned_bytes=bytes, updated_at=? WHERE id=?")
@@ -277,7 +315,7 @@ export async function addFile(ctx, gid, input) {
   const current = Math.max(g.bytes, g.status === 'draft' ? g.planned_bytes || 0 : 0);
   const pending = (await db(ctx.env).prepare("SELECT COALESCE(SUM(size),0) AS n FROM gallery_files WHERE gallery_id=? AND status!='ready'").bind(gid).first()).n;
   const need = g.status === 'draft' ? Math.max(current, g.bytes + pending + size + extra) : g.bytes + pending + size + extra;
-  const r = check(await timelines(ctx.env, gid), need, utcDay(Date.parse(g.stored_from)), utcDay(end));
+  const r = check(await timelines(ctx.env, gid), need, utcDay(Date.parse(g.stored_from)), utcDay(end), await capOf(ctx.env));
   if (!r.ok) overBudget(r);
   const id = uuid();
   const sort = int(input.sort, 0, 1e6) ?? 0;
@@ -293,6 +331,7 @@ export async function startUpload(ctx, fid, v, input) {
   if (!size) fail(400, 'size', 'Empty file.');
   if (v === 'o' && size !== f.size) fail(400, 'size', 'The file changed since it was added.');
   const key = objectKey(f.gallery_id, fid, v);
+  await guardUploads(ctx.env);
   if (size <= SINGLE_MAX) return { mode: 'single' };
   const DB = db(ctx.env);
   const up = await DB.prepare('SELECT * FROM gallery_uploads WHERE key=?').bind(key).first();
@@ -507,6 +546,8 @@ export async function publicFile(ctx, code, fid, v, url) {
   const f = await db(ctx.env).prepare("SELECT * FROM gallery_files WHERE id=? AND gallery_id=? AND status='ready'").bind(fid, g.id).first();
   if (!f || !f[v + '_size']) fail(404, 'notFound', 'File not found.');
   const req = ctx.request;
+  const [ops, bill] = await Promise.all([opsNow(ctx.env), billing(ctx.env)]);
+  if (!bill.allowPaid && ops.b >= OPS_B_GUARD) fail(429, 'opsLimit', 'This gallery is very busy this month. Please try again after the 1st, or contact Nostrix.');
   const obj = await bucket(ctx.env).get(objectKey(g.id, fid, v), { range: req.headers, onlyIf: req.headers });
   if (!obj) fail(404, 'notFound', 'File not found.');
   const headers = new Headers(NOINDEX);

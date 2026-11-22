@@ -103,6 +103,7 @@ on('GET', '/galleries', (c) => gallery.list(c));
 on('POST', '/galleries', async (c) => gallery.create(c, await body(c.request)));
 on('GET', '/galleries/budget', (c) => gallery.budget(c));
 on('GET', '/galleries/verify', (c) => gallery.verify(c));
+on('PUT', '/galleries/billing', async (c) => gallery.saveBilling(c, await body(c.request)));
 on('GET', '/galleries/:id', (c, p) => gallery.detail(c, p.id));
 on('PATCH', '/galleries/:id', async (c, p) => gallery.update(c, p.id, await body(c.request)));
 on('DELETE', '/galleries/:id', (c, p) => gallery.remove(c, p.id));

@@ -548,7 +548,7 @@ window.NXDelivery = (() => {
   function budgetStrip() {
     const b = S.budget; if (!b) return "";
     const c = b.current, pctUsed = Math.min(100, c.used / c.cap * 100), pctCommitted = Math.min(100, c.committed / c.cap * 100);
-    return `<a class="card card-pad dl-strip" href="#storage"><div><span class="meta">${L("Free storage this month", "التخزين المجاني هذا الشهر")}</span><b>${nf(c.committed, 0)} / ${nf(c.cap)} GB-days</b><small class="meta">${L("Stored now", "المخزّن الآن")}: ${size(b.storedNow)} · ${L("renews", "يتجدد")} ${when(b.renews, false)}</small></div>
+    return `<a class="card card-pad dl-strip" href="#storage"><div><span class="meta">${L("Free storage this month", "التخزين المجاني هذا الشهر")}</span><b>${nf(c.committed, 0)} / ${nf(c.cap)} GB-days</b><small class="meta">${L("Stored now", "المخزّن الآن")}: ${size(b.storedNow)} · ${L("renews", "يتجدد")} ${when(b.renews, false)} · ${b.billing?.allowPaid ? "💳 " + L(`paid allowed up to $${nf(b.billing.maxUsd, 2)}`, `مدفوع حتى ${nf(b.billing.maxUsd, 2)}$`) : "🛡️ " + L("hard limit on, $0", "حد صارم، 0$")}</small></div>
       <div class="dl-meter"><i class="committed" style="width:${pctCommitted}%"></i><i class="used" style="width:${pctUsed}%"></i></div></a>`;
   }
 
@@ -708,6 +708,25 @@ window.NXDelivery = (() => {
     return `<li class="dl-tile ${f.status !== "ready" ? "unfinished" : ""}">${thumb}${badge}<div><bdi>${esc(f.name)}</bdi><small>${size(f.o || f.size)}${f.status !== "ready" ? " · " + L("unfinished", "غير مكتمل") : f.downloads ? " · ⬇ " + nf(f.downloads) : ""}</small></div>${!g.deletedAt ? `<button type="button" class="icon-btn" data-dl-rmfile="${esc(f.id)}" aria-label="${L("Remove file", "حذف الملف")}">${ic("trash")}</button>` : ""}</li>`;
   }
 
+  // ----- spending protection -----
+  function protectionCard() {
+    const b = S.budget; if (!b?.billing) return "";
+    const bill = b.billing, admin = !!H.session?.is_admin;
+    if (!bill.allowPaid) return `<article class="card card-pad dl-shield on">
+        <div class="dl-shield-icon" aria-hidden="true">🛡️</div>
+        <div><h2>${L("Hard limit is on: Cloudflare can't charge you", "الحد الصارم مفعّل: لا يمكن لـ Cloudflare أن تحاسبك")}</h2>
+        <p class="meta">${L("The hub blocks every upload, timer change or download that would go past R2's free tier (storage kept under 9 of the free 10 GB-month, uploads under 900,000 and downloads under 9.5 million a month). Nothing can be charged unless the owner allows it here.", "يمنع المركز أي رفع أو تمديد أو تنزيل يتجاوز الباقة المجانية في R2 (التخزين أقل من 9 من 10 GB-month المجانية، والرفع أقل من 900 ألف، والتنزيل أقل من 9.5 مليون شهرياً). لا يمكن احتساب أي رسوم إلا إذا سمح المالك بذلك هنا.")}</p>
+        ${admin ? `<details class="dl-allow"><summary>${L("Allow paid storage for bigger deliveries", "السماح بتخزين مدفوع للتسليمات الأكبر")}</summary>
+          <p class="meta">${L("Only if you choose. You set the most Cloudflare may charge per month ($0.015 per extra GB-month). The hub still blocks anything above that amount.", "فقط إذا اخترت ذلك. تحدد أقصى مبلغ شهري يمكن أن تحاسبك عليه Cloudflare (0.015$ لكل GB-month إضافي). يظل المركز يمنع أي شيء فوق هذا المبلغ.")}</p>
+          <label class="dl-calc">${L("Most per month", "الحد الأقصى شهرياً")} $<input type="number" min="0.5" max="50" step="0.5" value="2" data-dl-maxusd> <small class="meta" data-dl-maxusd-note></small></label>
+          <button class="btn reject" type="button" data-dl="billing-on">${L("Allow paid storage", "السماح بالتخزين المدفوع")}</button></details>` : `<p class="meta">${L("Only the owner can change this.", "يمكن للمالك فقط تغيير ذلك.")}</p>`}</div></article>`;
+    return `<article class="card card-pad dl-shield paid">
+        <div class="dl-shield-icon" aria-hidden="true">💳</div>
+        <div><h2>${L(`Paid storage allowed, up to $${nf(bill.maxUsd, 2)} a month`, `التخزين المدفوع مسموح، حتى ${nf(bill.maxUsd, 2)}$ شهرياً`)}</h2>
+        <p class="meta">${L("Allowed by", "سمح به")} ${esc(bill.by || "")} · ${when(bill.at)} · ${L("Estimated charge this month", "الرسوم التقديرية هذا الشهر")}: <b>$${nf(b.estimatedUsd || 0, 2)}</b></p>
+        ${admin ? `<button class="btn primary" type="button" data-dl="billing-off">🛡️ ${L("Turn the free-only hard limit back on", "إعادة تفعيل الحد المجاني الصارم")}</button>` : ""}</div></article>`;
+  }
+
   // ----- storage -----
   function storageHtml() {
     const b = S.budget; if (!b) return "";
@@ -723,7 +742,7 @@ window.NXDelivery = (() => {
     const opsA = b.ops.a, opsB = b.ops.b;
     const ver = S.verify;
     return head(L("Storage", "التخزين"), L("Cloudflare R2 free tier: 10 GB-month of storage, 1 million uploads and 10 million downloads every month, with free download traffic. Galleries are planned to stay inside 9 GB-month so nothing is ever charged.", "الباقة المجانية في Cloudflare R2: ‏10 GB-month تخزين و1 مليون عملية رفع و10 ملايين عملية تنزيل شهرياً، مع تنزيلات مجانية. تُخطَّط المعارض لتبقى ضمن 9 GB-month فلا تُدفع أي رسوم."),
-      `<button class="btn" type="button" data-dl="verify">${L("Check with Cloudflare", "تحقّق من Cloudflare")}</button>`) + storageOffCard() +
+      `<button class="btn" type="button" data-dl="verify">${L("Check with Cloudflare", "تحقّق من Cloudflare")}</button>`) + storageOffCard() + protectionCard() +
       (ver ? `<article class="card card-pad ${Math.abs(ver.bytes - ver.tracked) > 50e6 ? "dl-warn" : "dl-ok"}"><b>${L("Cloudflare says", "تقول Cloudflare")}: ${nf(ver.objects)} ${L("files", "ملف")} · ${size(ver.bytes)}</b><p class="meta">${L("The hub's records", "سجلات المركز")}: ${size(ver.tracked)} · ${when(ver.at)}${Math.abs(ver.bytes - ver.tracked) > 50e6 ? " · " + L("Different: an upload may still be in progress, or old files are waiting to be cleaned up.", "يوجد فرق: قد يكون هناك رفع جارٍ أو ملفات قديمة بانتظار التنظيف.") : " · ✅ " + L("Matches", "مطابق")}</p></article>` : "") +
       `<div class="kpis dl-kpis">
         <div class="kpi main"><span>${L("Free budget this month", "الميزانية المجانية هذا الشهر")} · ${monthName(b.month)}</span><strong>${nf(c.committed, 0)} <small>/ ${nf(c.cap)} GB-days</small></strong><small>${nf(c.used, 1)} ${L("used so far", "مستهلك حتى الآن")} · ${nf(Math.max(0, c.cap - c.committed), 0)} ${L("still free", "متاح مجاناً")}</small></div>
@@ -893,6 +912,16 @@ window.NXDelivery = (() => {
         try { S.verify = await call("GET", "/galleries/verify"); await loadList(); paint(); } catch (x) { H.toast(errText(x)); el.disabled = false; }
         return;
       }
+      if (a === "billing-on") {
+        const usd = Math.round(Math.min(50, Math.max(0.5, +root()?.querySelector("[data-dl-maxusd]")?.value || 0)) * 100) / 100;
+        if (!(await H.confirmBox(L(`Allow Cloudflare to charge up to $${usd} a month for gallery storage? You can turn the hard limit back on at any time.`, `السماح لـ Cloudflare بمحاسبتك حتى ${usd}$ شهرياً لتخزين المعارض؟ يمكنك إعادة تفعيل الحد الصارم في أي وقت.`), L("Allow", "سماح")))) return;
+        try { await call("PUT", "/galleries/billing", { allowPaid: true, maxUsd: usd }); await loadList(); paint(); H.toast(L("Paid storage allowed.", "تم السماح بالتخزين المدفوع.")); } catch (x) { H.toast(errText(x)); }
+        return;
+      }
+      if (a === "billing-off") {
+        try { await call("PUT", "/galleries/billing", { allowPaid: false }); await loadList(); paint(); H.toast(L("Hard limit is back on. Nothing can be charged.", "عاد الحد الصارم. لا يمكن احتساب أي رسوم.")); } catch (x) { H.toast(errText(x)); }
+        return;
+      }
       if (a === "conv-run") { convRun(); return; }
       if (a === "conv-cancel") { S.conv?.control?.cancel?.(); return; }
       if (a === "conv-clear") { if (S.conv?.result) { URL.revokeObjectURL(S.conv.result.url); S.conv.result.cleanup?.(); } S.conv = null; paint(); return; }
@@ -910,6 +939,7 @@ window.NXDelivery = (() => {
         return;
       }
       if (f.hasAttribute("data-dl-pubdays")) { S.pubDays = +f.value; const o = f.parentElement.querySelector("output"); if (o) o.textContent = nf(S.pubDays) + " " + L("days", "يوم"); return; }
+      if (f.hasAttribute("data-dl-maxusd")) { const n = f.parentElement.querySelector("[data-dl-maxusd-note]"); if (n) n.textContent = "≈ " + nf((+f.value || 0) / 0.015, 0) + " " + L("extra GB-month", "GB-month إضافية"); return; }
       if (f.hasAttribute("data-dl-calc")) { S.calcGb = Math.max(0.1, +f.value || 0.1); const out = f.parentElement.querySelector("b"); const d = maxDays(S.calcGb * GB); out.textContent = d ? nf(d) + " " + L("days", "يوم") : L("Not free right now", "غير مجاني حالياً"); }
     });
     app.addEventListener("change", (e) => {
