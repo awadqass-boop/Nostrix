@@ -2,7 +2,7 @@
 import seed from '../_build/data/portfolio.json';
 import { fail, now, randomHex } from './util.js';
 
-const VERSION = '10';
+const VERSION = '11';
 
 export const CATEGORIES = [
   { id: 'modelling', en: 'Modelling', ar: 'الأزياء' },
@@ -84,6 +84,7 @@ export async function ensureSchema(env) {
     if (version === VERSION) return;
     for (const statement of SCHEMA.split(';').map((s) => s.trim()).filter(Boolean)) await DB.prepare(statement).run();
     try { await DB.prepare('ALTER TABLE users ADD COLUMN marketing_access INTEGER NOT NULL DEFAULT 0').run(); } catch { /* column already there */ }
+    try { await DB.prepare('ALTER TABLE gallery_files ADD COLUMN featured INTEGER NOT NULL DEFAULT 0').run(); } catch { /* column already there */ }
     await DB.prepare("INSERT OR IGNORE INTO settings(key,value) VALUES('salt',?)").bind(randomHex(32)).run();
     await DB.prepare("INSERT OR IGNORE INTO settings(key,value) VALUES('team_rev','0')").run();
     const count = (await DB.prepare('SELECT COUNT(*) AS n FROM portfolio').first()).n;

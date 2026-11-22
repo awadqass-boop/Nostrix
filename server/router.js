@@ -110,6 +110,7 @@ on('DELETE', '/galleries/:id', (c, p) => gallery.remove(c, p.id));
 on('POST', '/galleries/:id/publish', async (c, p) => gallery.publish(c, p.id, await body(c.request)));
 on('POST', '/galleries/:id/files', async (c, p) => gallery.addFile(c, p.id, await body(c.request)));
 on('DELETE', '/gallery-files/:fid', (c, p) => gallery.removeFile(c, p.fid));
+on('PATCH', '/gallery-files/:fid', async (c, p) => gallery.featureFile(c, p.fid, await body(c.request)));
 on('POST', '/gallery-files/:fid/ready', async (c, p) => gallery.fileReady(c, p.fid, await body(c.request)));
 on('POST', '/gallery-files/:fid/:v/start', async (c, p) => gallery.startUpload(c, p.fid, p.v, await body(c.request)));
 on('POST', '/gallery-files/:fid/:v/complete', (c, p) => gallery.completeUpload(c, p.fid, p.v));

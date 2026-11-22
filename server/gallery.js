@@ -211,7 +211,7 @@ function fileOut(f) {
   return {
     id: f.id, name: f.name, kind: f.kind, mime: f.mime, size: f.size, status: f.status,
     w: f.w, h: f.h, duration: f.duration, fps: f.fps, codec: f.codec, pw: f.pw, ph: f.ph, pfps: f.pfps,
-    o: f.o_size, p: f.p_size, t: f.t_size, playable: !!f.playable, downloads: f.downloads, sort: f.sort
+    o: f.o_size, p: f.p_size, t: f.t_size, playable: !!f.playable, downloads: f.downloads, sort: f.sort, featured: !!f.featured
   };
 }
 
@@ -415,6 +415,18 @@ export async function fileReady(ctx, fid, input) {
   return { ok: true };
 }
 
+// Star a photo for the full-screen slideshow at the top of the client's gallery (up to 15).
+export async function featureFile(ctx, fid, input) {
+  const f = await editableFile(ctx, fid);
+  const on = !!input.featured;
+  if (on && !f.featured) {
+    const n = (await db(ctx.env).prepare('SELECT COUNT(*) AS n FROM gallery_files WHERE gallery_id=? AND featured=1').bind(f.gallery_id).first()).n;
+    if (n >= 15) fail(400, 'tooMany', 'Up to 15 photos can be in the slideshow.');
+  }
+  await db(ctx.env).prepare('UPDATE gallery_files SET featured=? WHERE id=?').bind(on ? 1 : 0, fid).run();
+  return { ok: true, featured: on };
+}
+
 export async function removeFile(ctx, fid) {
   const f = await editableFile(ctx, fid);
   const DB = db(ctx.env);
@@ -533,7 +545,7 @@ export async function publicView(ctx, code) {
   ctx.waitUntil?.(db(ctx.env).prepare('UPDATE galleries SET views=views+1, last_view_at=? WHERE id=?').bind(now(), g.id).run());
   return json({
     title: g.title, client: g.client, note: g.note, publishedAt: g.published_at, expiresAt: g.expires_at, now: now(), bytes: g.bytes,
-    files: files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.o_size || f.size, w: f.w, h: f.h, duration: f.duration, fps: f.fps, codec: f.codec, pw: f.pw, ph: f.ph, pfps: f.pfps, preview: f.p_size > 0, thumb: f.t_size > 0, playable: !!f.playable, mime: f.mime }))
+    files: files.map((f) => ({ id: f.id, name: f.name, kind: f.kind, size: f.o_size || f.size, w: f.w, h: f.h, duration: f.duration, fps: f.fps, codec: f.codec, pw: f.pw, ph: f.ph, pfps: f.pfps, preview: f.p_size > 0, thumb: f.t_size > 0, playable: !!f.playable, mime: f.mime, featured: !!f.featured }))
   }, 200, NOINDEX);
 }
 

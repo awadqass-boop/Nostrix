@@ -196,31 +196,159 @@
     app.classList.add("leaving");
     setTimeout(() => { render(); window.scrollTo(0, 0); }, reduce ? 0 : 380);
   }
+  // Featured photos for the slideshow: the ones starred in the hub, otherwise the best 8.
+  function featured(photos) {
+    const starred = photos.filter((f) => f.featured);
+    if (starred.length) return starred;
+    if (photos.length <= 8) return photos;
+    const wide = photos.filter((f) => f.w && f.h && f.w >= f.h), pool = wide.length >= 5 ? wide : photos;
+    const step = pool.length / 8;
+    return Array.from({ length: 8 }, (_, i) => pool[Math.floor(i * step)]);
+  }
+  const fsOk = () => !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+  const fsEl = () => document.fullscreenElement || document.webkitFullscreenElement;
+  function toggleFs(el) {
+    if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document);
+    else (el.requestFullscreen || el.webkitRequestFullscreen).call(el);
+  }
+  function showHtml(list, total) {
+    return `<section class="g-show" data-show aria-roledescription="carousel" aria-label="${L("Featured photos", "صور مختارة")}">
+      <div class="g-slides">${list.map((f, i) => `<figure class="g-slide" data-slide="${i}" data-id="${f.id}"><img class="g-slide-bg" alt="" aria-hidden="true"><img class="g-slide-img" alt="${esc(f.name)}"></figure>`).join("")}</div>
+      <div class="g-show-shade" aria-hidden="true"></div>
+      ${list.length > 1 ? `<div class="g-progress" aria-hidden="true">${list.map(() => "<i><b></b></i>").join("")}</div>` : ""}
+      <div class="g-show-info">
+        <p class="g-kicker">${data.client ? `<bdi>${esc(data.client)}</bdi> · ` : ""}${L("Your Nostrix gallery", "معرضك من نوستريكس")}</p>
+        <h1><bdi>${esc(data.title)}</bdi></h1>
+        <p class="g-meta">${summary()}</p>
+        <div class="g-show-btns"><button class="g-btn primary big" type="button" data-viewall>${L(`View all ${nf(total)} photos`, `عرض كل الصور (${nf(total)})`)}${ic("down")}</button><button class="g-btn glass big" type="button" data-all>${ic("down")}${L("Download all", "تحميل الكل")}</button></div>
+      </div>
+      <div class="g-show-ctrl">
+        ${list.length > 1 ? `<span class="g-count" data-scount></span><button class="g-icon glass" type="button" data-sprev aria-label="${L("Previous", "السابق")}">${ic("left")}</button><button class="g-icon glass" type="button" data-splay aria-label="${L("Pause", "إيقاف مؤقت")}"><span class="g-pp"></span></button><button class="g-icon glass" type="button" data-snext aria-label="${L("Next", "التالي")}">${ic("right")}</button>` : ""}
+        ${fsOk() ? `<button class="g-icon glass" type="button" data-fs aria-label="${L("Full screen", "ملء الشاشة")}">${ic("expand")}</button>` : ""}
+      </div>
+      <button class="g-scrollcue" type="button" data-viewall aria-label="${L("View all photos", "عرض كل الصور")}"><span></span></button>
+    </section>`;
+  }
+  let show = null;
+  function mountShow(list) {
+    const root = app.querySelector("[data-show]"); if (!root) return;
+    const slides = [...root.querySelectorAll("[data-slide]")], bars = [...root.querySelectorAll(".g-progress i")];
+    const SLIDE = 6000;
+    let i = -1, paused = false, timer = null, startedAt = 0, left = SLIDE;
+    const src = (f) => url(f, f.preview ? "p" : "o");
+    const load = (k) => {
+      const fig = slides[k]; if (!fig || fig.dataset.loaded) return;
+      fig.dataset.loaded = "1";
+      const f = list[k], img = fig.querySelector(".g-slide-img"), bg = fig.querySelector(".g-slide-bg");
+      const ratio = f.w && f.h ? f.w / f.h : 1.5;
+      const fit = () => { const v = innerWidth / innerHeight; fig.classList.toggle("contain", ratio / v < 0.72 || ratio / v > 1.6); };
+      fit(); addEventListener("resize", fit);
+      bg.src = f.thumb ? url(f, "t") : src(f);
+      img.onload = () => fig.classList.add("ready");
+      img.src = src(f);
+    };
+    const go = (k, dir = 1) => {
+      if (!slides.length) return;
+      const n = (k + slides.length) % slides.length;
+      slides.forEach((fig, j) => { fig.classList.toggle("on", j === n); if (j === n) { fig.classList.remove("kb-a", "kb-b"); void fig.offsetWidth; fig.classList.add(n % 2 ? "kb-b" : "kb-a"); } });
+      bars.forEach((b, j) => { b.className = j < n ? "done" : j === n ? "now" : ""; });
+      i = n; load(n); load(n + 1); load(n - 1 + slides.length);
+      const c = root.querySelector("[data-scount]"); if (c) c.textContent = `${String(n + 1).padStart(2, "0")} / ${String(slides.length).padStart(2, "0")}`;
+      left = SLIDE; schedule();
+    };
+    const schedule = () => {
+      clearTimeout(timer);
+      if (paused || slides.length < 2) return;
+      startedAt = Date.now();
+      timer = setTimeout(() => go(i + 1), left);
+    };
+    const setPaused = (p) => {
+      if (p && !paused) left = Math.max(400, left - (Date.now() - startedAt));
+      paused = p; root.classList.toggle("paused", p); clearTimeout(timer);
+      const b = root.querySelector("[data-splay]"); if (b) b.setAttribute("aria-label", p ? L("Play", "تشغيل") : L("Pause", "إيقاف مؤقت"));
+      if (!p) schedule();
+    };
+    root.addEventListener("click", (e) => {
+      if (e.target.closest("[data-snext]")) return go(i + 1);
+      if (e.target.closest("[data-sprev]")) return go(i - 1, -1);
+      if (e.target.closest("[data-splay]")) return setPaused(!paused);
+      if (e.target.closest("[data-fs]")) return toggleFs(root);
+      if (e.target.closest("button, a")) return;
+      if (e.target.closest(".g-slide")) openViewer(list[i].id);
+    });
+    let sx = null;
+    root.addEventListener("touchstart", (e) => { sx = e.touches[0].clientX; }, { passive: true });
+    root.addEventListener("touchend", (e) => { if (sx == null) return; const dx = e.changedTouches[0].clientX - sx; if (Math.abs(dx) > 45) go(i + (dx < 0 ? 1 : -1)); sx = null; }, { passive: true });
+    const onKey = (e) => {
+      if (document.querySelector("dialog[open]") || !show?.visible) return;
+      if (e.key === "ArrowRight") go(i + (lang === "ar" ? -1 : 1));
+      if (e.key === "ArrowLeft") go(i + (lang === "ar" ? 1 : -1));
+      if (e.key === " " && e.target === document.body) { e.preventDefault(); setPaused(!paused); }
+    };
+    if (window.__gShowKey) removeEventListener("keydown", window.__gShowKey);
+    window.__gShowKey = onKey;
+    addEventListener("keydown", onKey);
+    document.addEventListener("visibilitychange", () => { if (document.hidden) setPaused(true); });
+    const state = { visible: true, pause: () => setPaused(true), destroy: () => { paused = true; clearTimeout(timer); } };
+    if ("IntersectionObserver" in window) {
+      new IntersectionObserver(([e]) => {
+        state.visible = e.isIntersecting;
+        app.querySelector(".g-bar")?.classList.toggle("over", e.intersectionRatio > 0.12);
+        if (!e.isIntersecting && !paused) { clearTimeout(timer); } else if (e.isIntersecting && !paused) schedule();
+      }, { threshold: [0, 0.12, 0.5] }).observe(root);
+    }
+    if (reduce) paused = true;
+    go(0);
+    return state;
+  }
+  function masonry() {
+    const box = app.querySelector("[data-masonry]"); if (!box) return;
+    const photos = data.files.filter((f) => f.kind === "photo");
+    const w = box.clientWidth || innerWidth;
+    const cols = w >= 1250 ? 4 : w >= 820 ? 3 : 2;
+    if (+box.dataset.cols === cols && box.children.length) return;
+    box.dataset.cols = cols;
+    const heights = new Array(cols).fill(0), buckets = Array.from({ length: cols }, () => []);
+    for (const f of photos) {
+      const k = heights.indexOf(Math.min(...heights));
+      buckets[k].push(f); heights[k] += (f.w && f.h ? f.h / f.w : 0.75) + 0.16;
+    }
+    box.innerHTML = buckets.map((b) => `<div class="g-col">${b.map(printCard).join("")}</div>`).join("");
+    dropIn(box); imgFade(box);
+  }
+  function imgFade(scope) {
+    scope.querySelectorAll(".g-ph img").forEach((img) => {
+      const ok = () => img.classList.add("ok");
+      if (img.complete && img.naturalWidth) ok(); else { img.addEventListener("load", ok, { once: true }); img.addEventListener("error", ok, { once: true }); }
+    });
+  }
+  let resizeT = null;
+  addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(masonry, 180); });
   function render() {
     const photos = data.files.filter((f) => f.kind === "photo"), videos = data.files.filter((f) => f.kind === "video"), files = data.files.filter((f) => f.kind === "file");
     const tabs = [["all", L("Everything", "الكل"), data.files.length], ["photo", L("Photos", "الصور"), photos.length], ["video", L("Videos", "الفيديو"), videos.length], ["file", L("Files", "الملفات"), files.length]].filter((t) => t[0] === "all" || t[2]);
-    const show = (k) => filter === "all" || filter === k;
-    shell(`<header class="g-bar">
+    const showK = (k) => filter === "all" || filter === k;
+    const feat = photos.length ? featured(photos) : [];
+    show?.destroy?.();
+    shell(`<header class="g-bar ${feat.length ? "over" : ""}">
         <div class="g-bar-in">${brand()}<div class="g-title"><b><bdi>${esc(data.title)}</bdi></b><span>${summary()}</span></div>
         <span class="g-chip" title="${L("Available until", "متاح حتى")} ${new Date(data.expiresAt).toLocaleString(lang === "ar" ? "ar-AE" : "en-GB", { dateStyle: "medium", timeStyle: "short" })}">${ic("clock")}<span data-timer></span></span>
         ${langBtn()}<button class="g-btn primary" type="button" data-all>${ic("down")}<span>${L("Download all", "تحميل الكل")}</span></button></div>
       </header>
-      <main class="g-main">
+      ${feat.length ? showHtml(feat, photos.length) : ""}
+      <main class="g-main" id="g-all">
         ${data.note ? `<p class="g-note"><bdi>${esc(data.note)}</bdi></p>` : ""}
         <nav class="g-tabs" aria-label="${L("Filter", "تصفية")}">${tabs.map(([k, l, n]) => `<button type="button" data-filter="${k}" class="${filter === k ? "on" : ""}">${l}<small>${nf(n)}</small></button>`).join("")}
-          <span class="g-spacer"></span>${photos.length || files.length || videos.length ? `<button type="button" class="g-select ${selecting ? "on" : ""}" data-select>${ic("select")}${selecting ? L("Done selecting", "إنهاء التحديد") : L("Select", "تحديد")}</button>` : ""}</nav>
-        ${photos.length && show("photo") ? `<section class="g-sec"><h2>${L("Prints", "الصور")}<small>${nf(photos.length)}</small></h2><div class="g-table">${photos.map(printCard).join("")}</div></section>` : ""}
-        ${videos.length && show("video") ? `<section class="g-sec"><h2>${L("Screening room", "غرفة العرض")}<small>${nf(videos.length)}</small></h2><div class="g-videos">${videos.map(videoCard).join("")}</div></section>` : ""}
-        ${files.length && show("file") ? `<section class="g-sec"><h2>${L("Originals & RAW files", "الملفات الأصلية وRAW")}<small>${nf(files.length)}</small></h2><div class="g-files">${files.map(fileCard).join("")}</div></section>` : ""}
+          <span class="g-spacer"></span><button type="button" class="g-select ${selecting ? "on" : ""}" data-select>${ic("select")}${selecting ? L("Done selecting", "إنهاء التحديد") : L("Select", "تحديد")}</button></nav>
+        ${photos.length && showK("photo") ? `<section class="g-sec"><h2>${L("All photos", "كل الصور")}<small>${nf(photos.length)}</small></h2><div class="g-table" data-masonry></div></section>` : ""}
+        ${videos.length && showK("video") ? `<section class="g-sec"><h2>${L("Screening room", "غرفة العرض")}<small>${nf(videos.length)}</small></h2><div class="g-videos">${videos.map(videoCard).join("")}</div></section>` : ""}
+        ${files.length && showK("file") ? `<section class="g-sec"><h2>${L("Originals & RAW files", "الملفات الأصلية وRAW")}<small>${nf(files.length)}</small></h2><div class="g-files">${files.map(fileCard).join("")}</div></section>` : ""}
         <footer class="g-foot">${brand()}<p>${L("Files are deleted automatically when the timer ends. Download everything you need before then.", "تُحذف الملفات تلقائياً عند انتهاء المؤقت. حمّل كل ما تحتاجه قبل ذلك.")}</p></footer>
       </main>
       <div class="g-selbar" ${selected.size ? "" : "hidden"}><span data-selcount></span><button class="g-btn" type="button" data-clearsel>${L("Clear", "مسح")}</button><button class="g-btn primary" type="button" data-dlsel>${ic("down")}${L("Download selected", "تحميل المحدد")}</button></div>
-      <div class="g-toast" role="status" aria-live="polite"></div>`, "is-gallery" + (selecting ? " selecting" : ""));
-    startTimer(); dropIn(); updateSel();
-    app.querySelectorAll(".g-ph img").forEach((img) => {
-      const ok = () => img.classList.add("ok");
-      if (img.complete && img.naturalWidth) ok(); else { img.addEventListener("load", ok, { once: true }); img.addEventListener("error", ok, { once: true }); }
-    });
+      <div class="g-toast" role="status" aria-live="polite"></div>`, "is-gallery" + (selecting ? " selecting" : "") + (feat.length ? " has-show" : ""));
+    startTimer(); masonry(); dropIn(app.querySelector(".g-main")); updateSel();
+    show = feat.length ? mountShow(feat) : null;
   }
   function printCard(f) {
     const r = (seeded(f.id) - 0.5) * 5, ratio = f.w && f.h ? f.h / f.w : 0.75;
@@ -248,8 +376,8 @@
     return `<article class="g-file ${selected.has(f.id) ? "sel" : ""}" data-id="${f.id}"><span class="g-ext">${esc(ext(f.name)).slice(0, 5)}</span><div><bdi>${esc(f.name)}</bdi><small>${size(f.size)}</small></div><a class="g-btn" href="${url(f, "o", 1)}" download data-count>${ic("down")}${L("Download", "تحميل")}</a>
       <button type="button" class="g-tick" data-tick="${f.id}" aria-pressed="${selected.has(f.id)}" aria-label="${L("Select", "تحديد")} ${esc(f.name)}">${ic("check")}</button></article>`;
   }
-  function dropIn() {
-    const items = [...app.querySelectorAll(".g-print, .g-video, .g-file")];
+  function dropIn(scope = app) {
+    const items = [...scope.querySelectorAll(".g-print:not(.in), .g-video:not(.in), .g-file:not(.in)")];
     if (reduce || !("IntersectionObserver" in window)) { items.forEach((x) => x.classList.add("in")); return; }
     let batch = 0, batchTimer = null;
     const io = new IntersectionObserver((entries) => {
@@ -273,7 +401,7 @@
     if (viewIndex < 0) return;
     const d = document.createElement("dialog");
     d.className = "g-viewer";
-    d.innerHTML = `<div class="g-v-top"><span data-vcount></span><bdi data-vname></bdi><span class="g-spacer"></span><a class="g-btn primary" data-vdl data-count download>${ic("down")}<span>${L("Download original", "تحميل الأصلي")}</span></a><button class="g-icon" type="button" data-vclose aria-label="${L("Close", "إغلاق")}">${ic("close")}</button></div>
+    d.innerHTML = `<div class="g-v-top"><span data-vcount></span><bdi data-vname></bdi><span class="g-spacer"></span><a class="g-btn primary" data-vdl data-count download>${ic("down")}<span>${L("Download original", "تحميل الأصلي")}</span></a>${fsOk() ? `<button class="g-icon" type="button" data-vfs aria-label="${L("Full screen", "ملء الشاشة")}">${ic("expand")}</button>` : ""}<button class="g-icon" type="button" data-vclose aria-label="${L("Close", "إغلاق")}">${ic("close")}</button></div>
       <div class="g-v-stage"><button class="g-icon g-v-nav prev" type="button" data-vprev aria-label="${L("Previous", "السابق")}">${ic("left")}</button><figure class="g-v-fig"><img data-vimg alt=""><span class="g-spinner" aria-hidden="true"></span></figure><button class="g-icon g-v-nav next" type="button" data-vnext aria-label="${L("Next", "التالي")}">${ic("right")}</button></div>
       <div class="g-v-strip" data-vstrip>${viewList.map((f, i) => `<button type="button" data-vgo="${i}" aria-label="${esc(f.name)}"><img src="${url(f, "t")}" alt="" loading="lazy"></button>`).join("")}</div>`;
     document.body.appendChild(d);
@@ -291,9 +419,11 @@
       d.querySelectorAll("[data-vgo]").forEach((b, k) => { b.classList.toggle("on", k === viewIndex); if (k === viewIndex) b.scrollIntoView({ block: "nearest", inline: "center", behavior: reduce ? "auto" : "smooth" }); });
       const next = viewList[(viewIndex + 1) % viewList.length]; if (next) { const p = new Image(); p.src = url(next, next.preview ? "p" : "o"); }
     };
-    const close = () => { d.close(); d.remove(); };
+    const close = () => { if (fsEl()) (document.exitFullscreen || document.webkitExitFullscreen).call(document); d.close(); d.remove(); };
+    show?.pause();
     d.addEventListener("click", (e) => {
       if (e.target.closest("[data-vclose]")) close();
+      else if (e.target.closest("[data-vfs]")) toggleFs(d);
       else if (e.target.closest("[data-vprev]")) show(viewIndex - 1, -1);
       else if (e.target.closest("[data-vnext]")) show(viewIndex + 1, 1);
       else if (e.target.closest("[data-vgo]")) { const i = +e.target.closest("[data-vgo]").dataset.vgo; show(i, i > viewIndex ? 1 : -1); }
@@ -405,9 +535,10 @@
     if (selecting && t.closest(".g-print-btn, .g-video-btn")) { const card = t.closest("[data-id]"); card.querySelector("[data-tick]").click(); return; }
     const v = t.closest("[data-view]"); if (v) { openViewer(v.dataset.view); return; }
     const p = t.closest("[data-play]"); if (p) { openVideo(p.dataset.play); return; }
-    const fl = t.closest("[data-filter]"); if (fl) { filter = fl.dataset.filter; render(); return; }
-    if (t.closest("[data-select]")) { selecting = !selecting; if (!selecting) selected.clear(); render(); return; }
-    if (t.closest("[data-clearsel]")) { selected.clear(); render(); return; }
+    if (t.closest("[data-viewall]")) { show?.pause(); document.getElementById("g-all")?.scrollIntoView({ behavior: reduce ? "auto" : "smooth" }); return; }
+    const fl = t.closest("[data-filter]"); if (fl) { filter = fl.dataset.filter; render(); document.getElementById("g-all")?.scrollIntoView(); return; }
+    if (t.closest("[data-select]")) { selecting = !selecting; if (!selecting) selected.clear(); render(); document.getElementById("g-all")?.scrollIntoView(); return; }
+    if (t.closest("[data-clearsel]")) { selected.clear(); render(); document.getElementById("g-all")?.scrollIntoView(); return; }
     if (t.closest("[data-dlsel]")) { downloadMany(data.files.filter((f) => selected.has(f.id))); return; }
     if (t.closest("[data-all]")) { downloadMany(data.files.filter((f) => filter === "all" || f.kind === filter)); return; }
   });

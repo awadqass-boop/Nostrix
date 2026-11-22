@@ -686,7 +686,7 @@ window.NXDelivery = (() => {
         </article>` : "") +
       (job ? `<article class="card card-pad dl-jobcard" id="dl-job" data-gid="${esc(g.id)}">${jobHtml(job)}</article>` : "") +
       (!gone ? `<h2 class="dl-h2">${L("Add more files", "إضافة ملفات")}</h2>${dropHtml("detail")}${S.addPlan?.length ? addPlanHtml(g) : ""}` : "") +
-      (files.length ? `<h2 class="dl-h2">${L("Files", "الملفات")} · ${nf(files.length)}</h2><ul class="dl-tiles">${files.map((f) => tile(f, g)).join("")}</ul>` : "");
+      (files.length ? `<h2 class="dl-h2">${L("Files", "الملفات")} · ${nf(files.length)}</h2><p class="meta">★ ${L(`Star up to 15 photos for the full-screen slideshow the client sees first (${files.filter((f) => f.featured).length} starred). With none starred, the best 8 are picked automatically.`, `ميّز حتى 15 صورة لعرض الشرائح بملء الشاشة الذي يراه العميل أولاً (${files.filter((f) => f.featured).length} مميزة). إن لم تميّز شيئاً تُختار أفضل 8 تلقائياً.`)}</p><ul class="dl-tiles">${files.map((f) => tile(f, g)).join("")}</ul>` : "");
   }
   function fitExtend(g, d) {
     if (!S.budget) return true;
@@ -705,7 +705,8 @@ window.NXDelivery = (() => {
   function tile(f, g) {
     const thumb = f.t ? `<img src="/api/gallery-files/${esc(f.id)}/t" alt="" loading="lazy">` : `<span class="dl-tile-ph">${kindIcon(f.kind)}</span>`;
     const badge = f.kind === "video" ? `<span class="dl-tbadge">${res(f.w, f.h)}${f.fps ? " " + nf(Math.round(f.fps)) : ""}${f.p ? " → " + res(f.pw, f.ph) : ""}</span>` : f.kind === "file" ? `<span class="dl-tbadge">${esc(extOf(f.name).toUpperCase())}</span>` : "";
-    return `<li class="dl-tile ${f.status !== "ready" ? "unfinished" : ""}">${thumb}${badge}<div><bdi>${esc(f.name)}</bdi><small>${size(f.o || f.size)}${f.status !== "ready" ? " · " + L("unfinished", "غير مكتمل") : f.downloads ? " · ⬇ " + nf(f.downloads) : ""}</small></div>${!g.deletedAt ? `<button type="button" class="icon-btn" data-dl-rmfile="${esc(f.id)}" aria-label="${L("Remove file", "حذف الملف")}">${ic("trash")}</button>` : ""}</li>`;
+    const star = f.kind === "photo" && f.status === "ready" && !g.deletedAt ? `<button type="button" class="dl-star ${f.featured ? "on" : ""}" data-dl-feature="${esc(f.id)}" aria-pressed="${!!f.featured}" aria-label="${L("Show in the slideshow", "إظهار في العرض")}" title="${L("Show in the slideshow", "إظهار في العرض")}">★</button>` : "";
+    return `<li class="dl-tile ${f.status !== "ready" ? "unfinished" : ""} ${f.featured ? "featured" : ""}">${thumb}${badge}${star}<div><bdi>${esc(f.name)}</bdi><small>${size(f.o || f.size)}${f.status !== "ready" ? " · " + L("unfinished", "غير مكتمل") : f.downloads ? " · ⬇ " + nf(f.downloads) : ""}</small></div>${!g.deletedAt ? `<button type="button" class="icon-btn" data-dl-rmfile="${esc(f.id)}" aria-label="${L("Remove file", "حذف الملف")}">${ic("trash")}</button>` : ""}</li>`;
   }
 
   // ----- spending protection -----
@@ -850,7 +851,7 @@ window.NXDelivery = (() => {
     if (listening) return; listening = true;
     const app = document.getElementById("app");
     app.addEventListener("click", async (e) => {
-      const el = e.target.closest?.("#dl-root [data-dl], #dl-root [data-dl-open], #dl-root [data-dl-days], #dl-root [data-dl-drop-item], #dl-root [data-dl-copy], #dl-root [data-dl-extend], #dl-root [data-dl-rmfile], #dl-root [data-pick-folder]");
+      const el = e.target.closest?.("#dl-root [data-dl], #dl-root [data-dl-open], #dl-root [data-dl-days], #dl-root [data-dl-drop-item], #dl-root [data-dl-copy], #dl-root [data-dl-extend], #dl-root [data-dl-rmfile], #dl-root [data-dl-feature], #dl-root [data-pick-folder]");
       if (!el) return;
       const a = el.dataset.dl;
       if (el.dataset.pickFolder) { e.preventDefault(); el.closest(".dl-drop").querySelector("input[data-folder]").click(); return; }
@@ -867,6 +868,12 @@ window.NXDelivery = (() => {
         const g = S.detail.gallery; el.disabled = true;
         try { await call("PATCH", "/galleries/" + g.id, { extend: +el.dataset.dlExtend }); await openDetail(g.id, true); H.toast(L("Timer updated.", "تم تحديث المؤقت.")); }
         catch (x) { H.toast(errText(x)); el.disabled = false; }
+        return;
+      }
+      if (el.dataset.dlFeature) {
+        const f = S.detail.files.find((x) => x.id === el.dataset.dlFeature); if (!f) return;
+        try { await call("PATCH", "/gallery-files/" + f.id, { featured: !f.featured }); f.featured = !f.featured; paint(); }
+        catch (x) { H.toast(errText(x)); }
         return;
       }
       if (el.dataset.dlRmfile) {

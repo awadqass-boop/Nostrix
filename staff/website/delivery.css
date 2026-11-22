@@ -194,3 +194,8 @@
 .dl-shield.paid { border: 1px solid color-mix(in srgb, var(--warn) 45%, transparent); background: linear-gradient(135deg, var(--warn-bg), var(--card)); }
 .dl-allow summary { cursor: pointer; font-size: 13px; color: var(--muted); margin-top: 4px; }
 .dl-allow[open] { display: grid; gap: 8px; justify-items: start; padding-top: 6px; }
+
+.dl-star { position: absolute; top: 6px; inset-inline-end: 40px; width: 28px; height: 28px; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: rgba(255,255,255,.75); font-size: 15px; line-height: 1; cursor: pointer; opacity: 0; transition: opacity .2s, transform .2s, color .2s; }
+.dl-tile:hover .dl-star, .dl-star:focus-visible, .dl-star.on { opacity: 1; }
+.dl-star.on { color: #ffd66b; background: rgba(0,0,0,.75); transform: scale(1.08); }
+.dl-tile.featured { outline: 2px solid color-mix(in srgb, #ffd66b 70%, transparent); outline-offset: -2px; }
