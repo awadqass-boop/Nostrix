@@ -7,6 +7,7 @@ import { fail, now, today, safeEqual, str } from './util.js';
 import { scheduledHunt } from './ai.js';
 import { publishInstagramPost, instagramEnabled } from './planner.js';
 import { notify } from './push.js';
+import { sweep as sweepGalleries } from './gallery.js';
 
 const DEFAULTS = { leadsOn: false, leadsHour: 9, leadsDays: [0, 1, 2, 3, 4, 5, 6], publishInstagram: false };
 
@@ -67,7 +68,10 @@ export async function cron(ctx) {
     }
   }
 
-  // 2. The daily lead search, once a day at the chosen UAE hour.
+  // 2. Delete client galleries whose timer has ended.
+  try { out.galleries = await sweepGalleries(env); } catch (e) { console.error('gallery sweep', e); }
+
+  // 3. The daily lead search, once a day at the chosen UAE hour.
   if (a.leadsOn && a.leadsDays.includes(dow) && hour >= a.leadsHour && status.leadsDay !== today()) {
     status.leadsDay = today();
     await store(env, 'automation_status', status);

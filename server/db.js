@@ -2,7 +2,7 @@
 import seed from '../_build/data/portfolio.json';
 import { fail, now, randomHex } from './util.js';
 
-const VERSION = '9';
+const VERSION = '10';
 
 export const CATEGORIES = [
   { id: 'modelling', en: 'Modelling', ar: 'الأزياء' },
@@ -58,6 +58,13 @@ CREATE INDEX IF NOT EXISTS leads_status ON leads(status, score);
 CREATE TABLE IF NOT EXISTS ai_usage (id TEXT PRIMARY KEY, at TEXT NOT NULL, day TEXT NOT NULL, month TEXT NOT NULL, user_id TEXT, feature TEXT NOT NULL, model TEXT NOT NULL, input_tokens INTEGER, output_tokens INTEGER, searches INTEGER, cost REAL NOT NULL);
 CREATE INDEX IF NOT EXISTS ai_usage_month ON ai_usage(month);
 CREATE INDEX IF NOT EXISTS ai_usage_day ON ai_usage(day, feature);
+CREATE TABLE IF NOT EXISTS galleries (id TEXT PRIMARY KEY, code TEXT NOT NULL UNIQUE, title TEXT NOT NULL, client TEXT, note TEXT, status TEXT NOT NULL DEFAULT 'draft', days INTEGER NOT NULL DEFAULT 7, bytes INTEGER NOT NULL DEFAULT 0, planned_bytes INTEGER NOT NULL DEFAULT 0, files INTEGER NOT NULL DEFAULT 0, photos INTEGER NOT NULL DEFAULT 0, videos INTEGER NOT NULL DEFAULT 0, others INTEGER NOT NULL DEFAULT 0, views INTEGER NOT NULL DEFAULT 0, downloads INTEGER NOT NULL DEFAULT 0, cover TEXT, last_view_at TEXT, stored_from TEXT, published_at TEXT, expires_at TEXT, deleted_at TEXT, delete_reason TEXT, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT);
+CREATE INDEX IF NOT EXISTS galleries_state ON galleries(status, expires_at);
+CREATE TABLE IF NOT EXISTS gallery_files (id TEXT PRIMARY KEY, gallery_id TEXT NOT NULL, name TEXT NOT NULL, kind TEXT NOT NULL, mime TEXT, size INTEGER NOT NULL DEFAULT 0, o_size INTEGER NOT NULL DEFAULT 0, p_size INTEGER NOT NULL DEFAULT 0, t_size INTEGER NOT NULL DEFAULT 0, w INTEGER, h INTEGER, duration REAL, fps REAL, codec TEXT, pw INTEGER, ph INTEGER, pfps REAL, playable INTEGER NOT NULL DEFAULT 0, status TEXT NOT NULL DEFAULT 'uploading', sort INTEGER NOT NULL DEFAULT 0, downloads INTEGER NOT NULL DEFAULT 0, created_at TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS gallery_files_g ON gallery_files(gallery_id, sort);
+CREATE TABLE IF NOT EXISTS gallery_uploads (key TEXT PRIMARY KEY, file_id TEXT NOT NULL, variant TEXT NOT NULL, upload_id TEXT NOT NULL, part_size INTEGER NOT NULL, total INTEGER NOT NULL, type TEXT, created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS gallery_parts (key TEXT NOT NULL, n INTEGER NOT NULL, etag TEXT NOT NULL, size INTEGER NOT NULL, PRIMARY KEY(key, n));
+CREATE TABLE IF NOT EXISTS r2_ops (month TEXT PRIMARY KEY, a INTEGER NOT NULL DEFAULT 0, b INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE IF NOT EXISTS portfolio (id TEXT PRIMARY KEY, category TEXT NOT NULL, label TEXT, src TEXT NOT NULL, thumb TEXT NOT NULL, video TEXT, w INTEGER, h INTEGER, tw INTEGER, th INTEGER, featured INTEGER NOT NULL DEFAULT 0, published INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0, media_key TEXT, created_by TEXT, created_at TEXT NOT NULL, updated_at TEXT);
 `;
 

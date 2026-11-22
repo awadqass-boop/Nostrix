@@ -20,6 +20,7 @@ find . -type f \
   ! -path './functions/*' \
   ! -path './server/*' \
   ! -path './node_modules/*' \
+  ! -path './.wrangler/*' \
   ! -name 'package.json' \
   ! -name 'package-lock.json' \
   ! -path './privacy.html' \

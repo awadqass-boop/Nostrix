@@ -23,7 +23,7 @@
     badPhoto:["Choose a JPEG, PNG, WebP, GIF or AVIF image that your browser can preview.","اختر صورة بصيغة JPEG أو PNG أو WebP أو GIF أو AVIF يمكن لمتصفحك عرضها."],
     loading:["Loading…","جارٍ التحميل…"],noData:["No data yet.","لا توجد بيانات بعد."],
 
-    marketingHub:["Marketing hub","مركز التسويق"],planner:["Planner","المخطط"],inbox:["Inbox","صندوق الرسائل"],replies:["Reply helper","مساعد الردود"],salesGroup:["Sales","المبيعات"],sales:["Quotes & invoices","العروض والفواتير"],followups:["Follow-ups","المتابعات"],alerts:["Phone alerts","تنبيهات الهاتف"],social:["Social","التواصل الاجتماعي"],leads:["Leads","العملاء المحتملون"],agent:["Agent settings","إعدادات الوكيل"],
+    marketingHub:["Marketing hub","مركز التسويق"],galleries:["Client galleries","معارض العملاء"],storage:["Storage","التخزين"],converter:["Video converter","محوّل الفيديو"],deliveryGroup:["Client delivery","تسليم العملاء"],planner:["Planner","المخطط"],inbox:["Inbox","صندوق الرسائل"],replies:["Reply helper","مساعد الردود"],salesGroup:["Sales","المبيعات"],sales:["Quotes & invoices","العروض والفواتير"],followups:["Follow-ups","المتابعات"],alerts:["Phone alerts","تنبيهات الهاتف"],social:["Social","التواصل الاجتماعي"],leads:["Leads","العملاء المحتملون"],agent:["Agent settings","إعدادات الوكيل"],
     leadsNote:["Possible clients found by the AI agent. Check each one before you contact them.","عملاء محتملون وجدهم الوكيل الذكي. راجع كل واحد قبل التواصل معه."],
     findLeads:["Find new leads","ابحث عن عملاء جدد"],emirate:["Emirate","الإمارة"],focus:["Focus (optional)","التركيز (اختياري)"],
     focusHint:["e.g. new specialty cafés, weekend markets, Ramadan pop-ups","مثال: مقاهٍ مختصة جديدة، أسواق نهاية الأسبوع، فعاليات رمضان"],
@@ -114,7 +114,7 @@
     searchLog:["Search the log","ابحث في السجل"],action:["Action","الإجراء"],item:["Item","العنصر"],details:["Details","التفاصيل"],person:["Person","الشخص"],noLog:["Nothing recorded yet.","لا يوجد نشاط مسجّل بعد."],whenCol:["When","الوقت"],area:["Area","القسم"]
   };
   const AREA = window.NX_AREA==="marketing"?"marketing":"website";
-  const sections = AREA==="marketing" ? ["social","inbox","planner","replies","leads","agent","sales","followups","alerts"] : ["overview","visitors","clicks","enquiries","reviews","access","portfolio","notes","log","alerts"];
+  const sections = AREA==="marketing" ? ["social","inbox","planner","replies","leads","agent","galleries","storage","converter","sales","followups","alerts"] : ["overview","visitors","clicks","enquiries","reviews","access","portfolio","notes","log","alerts"];
   const state = {overviewDays:7, visitorDays:"7", visitorRange:null, reviewTab:"pending", search:"", enquiryFilter:"all"};
   let leadData=null, agentData=null, leadFilter="open", leadBusy=false;
   let session, revision=0, chartStats, allEnquiries=[], noticeTimer, removeTarget=null, focusNextPage=false;
@@ -140,7 +140,7 @@
   const status = handled => `<span class="status ${handled?"handled":""}">${t(handled?"handled":"open")}</span>`;
   function route() {
     const hash=location.hash.slice(1);
-    if(AREA==="website"&&["social","inbox","planner","replies","leads","agent","sales","followups"].includes(hash)){location.replace("/staff/marketing/#"+hash);return "overview";}
+    if(AREA==="website"&&["social","inbox","planner","replies","leads","agent","galleries","storage","converter","sales","followups"].includes(hash)){location.replace("/staff/marketing/#"+hash);return "overview";}
     return sections.includes(hash)||hash==="login"||hash==="no-access" ? hash : sections[0];
   }
   function savePref(key,value) { try { localStorage.setItem(key,value); } catch { /* Session-only preference. */ } }
@@ -164,6 +164,7 @@
         ${workspaceLinks.staff ? `<a class="workspace-return" href="${esc(workspaceLinks.staff)}">${ic("back","directional")}${t("staff")}</a>` : `<div class="workspace-return">${ic("panel")}${t("staff")}</div>`}
         ${AREA==="marketing"?`<div class="nav-label">${t("marketingHub")}</div>
         <nav class="side-nav" aria-label="${t("marketingHub")}">${["social","inbox","planner","replies","leads","agent"].map(k=>navLink(k,page,0)).join("")}</nav>
+        <div class="nav-label management">${t("deliveryGroup")}</div><nav class="side-nav" aria-label="${t("deliveryGroup")}">${["galleries","storage","converter"].map(k=>navLink(k,page,0)).join("")}</nav>
         ${session.is_admin?`<div class="nav-label management">${t("salesGroup")}</div><nav class="side-nav" aria-label="${t("salesGroup")}">${["sales","followups"].map(k=>navLink(k,page,0)).join("")}</nav>`:""}
         <div class="nav-label management">${t("management")}</div><nav class="side-nav" aria-label="${t("management")}">${navLink("alerts",page,0)}</nav>`:`<div class="nav-label">${t("website")}</div>
         <nav class="side-nav" aria-label="${t("website")}">${sections.slice(0,5).map(key=>navLink(key,page,key==="reviews"?pending:0)).join("")}</nav>
@@ -1032,6 +1033,8 @@
       drawPlanner();
     } else if(page==="sales") {
       drawSales();
+    } else if(page==="galleries"||page==="storage"||page==="converter") {
+      window.NXDelivery.start(page);
     } else if(page==="agent") {
       const form=document.getElementById("agent-form");if(form)syncAgent(form,false);
     }
@@ -1179,7 +1182,7 @@
         app.innerHTML=authPage(denied,demo);
       } else {
         const reviews=page==="overview"||page==="reviews"?await api.getReviews():[];
-        const views={overview:()=>overview(reviews),visitors,clicks,enquiries:enquiryPage,reviews:()=>reviewPage(reviews),access:accessPage,portfolio:portfolioPage,notes:notesPage,log:logPage,social:()=>socialPage(),inbox:inboxPage,planner:plannerPage,replies:repliesPage,leads:leadsPage,agent:agentPage,sales:salesPage,followups:followupsPage,alerts:alertsPage};
+        const views={overview:()=>overview(reviews),visitors,clicks,enquiries:enquiryPage,reviews:()=>reviewPage(reviews),access:accessPage,portfolio:portfolioPage,notes:notesPage,log:logPage,social:()=>socialPage(),inbox:inboxPage,planner:plannerPage,replies:repliesPage,leads:leadsPage,agent:agentPage,sales:salesPage,followups:followupsPage,alerts:alertsPage,galleries:()=>window.NXDelivery.page("galleries",deliveryHelpers()),storage:()=>window.NXDelivery.page("storage",deliveryHelpers()),converter:()=>window.NXDelivery.page("converter",deliveryHelpers())};
         const body=await views[page]();
         if (token!==revision) return;
         syncDocument(page);
@@ -1202,6 +1205,7 @@
       app.innerHTML=denied?authPage(true,{}):`<main class="auth-layout" id="content"><section class="auth-box">${brand()}<h1>${t(T[error.message]?error.message:"unavailable")}</h1><button class="btn" data-action="retry">${t("retry")}</button></section></main>`;
     } finally {clearTimeout(loadingTimer);if(token===revision)document.body.classList.remove("is-loading");}
   }
+  function deliveryHelpers(){return {L:(en,arText)=>pick([en,arText]),esc,ic,toast,confirmBox,date,locale,session};}
   function navigate(page) {
     if (route()===page) return render();
     location.hash=page;

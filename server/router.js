@@ -12,6 +12,7 @@ import * as sales from './sales.js';
 import * as push from './push.js';
 import * as automation from './automation.js';
 import * as inbox from './inbox.js';
+import * as gallery from './gallery.js';
 
 const routes = [];
 const on = (method, pattern, fn) => routes.push({ method, re: new RegExp('^' + pattern.replace(/:(\w+)/g, '(?<$1>[^/]+)') + '$'), fn });
@@ -96,6 +97,26 @@ on('PUT', '/hub/automation', async (c) => automation.save(c, await body(c.reques
 on('POST', '/cron', (c) => automation.cron(c));
 on('GET', '/hub/publish-status', (c) => planner.publishStatus(c));
 on('POST', '/hub/posts/:id/publish', async (c, p) => planner.publish(c, p.id, await body(c.request)));
+
+// Client galleries (files in Cloudflare R2, private links with a timer)
+on('GET', '/galleries', (c) => gallery.list(c));
+on('POST', '/galleries', async (c) => gallery.create(c, await body(c.request)));
+on('GET', '/galleries/budget', (c) => gallery.budget(c));
+on('GET', '/galleries/verify', (c) => gallery.verify(c));
+on('GET', '/galleries/:id', (c, p) => gallery.detail(c, p.id));
+on('PATCH', '/galleries/:id', async (c, p) => gallery.update(c, p.id, await body(c.request)));
+on('DELETE', '/galleries/:id', (c, p) => gallery.remove(c, p.id));
+on('POST', '/galleries/:id/publish', async (c, p) => gallery.publish(c, p.id, await body(c.request)));
+on('POST', '/galleries/:id/files', async (c, p) => gallery.addFile(c, p.id, await body(c.request)));
+on('DELETE', '/gallery-files/:fid', (c, p) => gallery.removeFile(c, p.fid));
+on('POST', '/gallery-files/:fid/ready', async (c, p) => gallery.fileReady(c, p.fid, await body(c.request)));
+on('POST', '/gallery-files/:fid/:v/start', async (c, p) => gallery.startUpload(c, p.fid, p.v, await body(c.request)));
+on('POST', '/gallery-files/:fid/:v/complete', (c, p) => gallery.completeUpload(c, p.fid, p.v));
+on('GET', '/gallery-files/:fid/:v', (c, p) => gallery.staffFile(c, p.fid, p.v));
+on('PUT', '/gallery-files/:fid/:v', (c, p) => gallery.putSingle(c, p.fid, p.v));
+on('PUT', '/gallery-files/:fid/:v/:n', (c, p) => gallery.putPart(c, p.fid, p.v, p.n));
+on('GET', '/g/:code', (c, p) => gallery.publicView(c, p.code));
+on('GET', '/g/:code/:fid/:v', (c, p, url) => gallery.publicFile(c, p.code, p.fid, p.v, url));
 
 // Quotes, invoices and follow-ups (owner only)
 on('GET', '/sales', (c) => sales.overview(c));

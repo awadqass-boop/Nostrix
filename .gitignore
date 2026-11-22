@@ -4,3 +4,4 @@ __pycache__/
 _build/data/missing-ar.txt
 _site/
 node_modules/
+.wrangler/
