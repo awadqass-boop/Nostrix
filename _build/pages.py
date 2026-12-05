@@ -74,7 +74,7 @@ def home():
 <div class="wrap hero-copy">
 <p class="eyebrow hero-fade" style="--i:0">Photography · Video · Social content</p>
 <h1 class="hero-title"><span class="line"><span style="--i:0">Made to</span></span><span class="line"><span class="grad" style="--i:1">be seen.</span></span></h1>
-<p class="hero-sub hero-fade" style="--i:2">Photos, reels and social content for brands across the UAE.</p>
+<p class="hero-sub hero-fade" style="--i:2">Photos, reels and social content for brands in Ras Al Khaimah and across the UAE.</p>
 <div class="btn-row hero-fade" style="--i:3">
 <a class="btn btn-primary" href="#contact">Start a project</a>
 <a class="btn btn-ghost" href="/portfolio/">See the work</a>
@@ -98,31 +98,31 @@ def home():
 <p class="lead">Book one service or combine them. Every project starts with a written quote.</p>
 </div>
 <div class="bento">
-<a class="tile tile-a tile-photo" href="/pricing/#production" data-reveal>
+<a class="tile tile-a tile-photo" href="/services/photography/" data-reveal>
 <div class="tile-media"><img src="''' + T + '''modelling-12-1280.webp" srcset="''' + T + '''modelling-12.webp 640w, ''' + T + '''modelling-12-1280.webp 1280w" sizes="(max-width: 620px) 100vw, 66vw" width="1280" height="854" alt="" loading="lazy" decoding="async"></div>
 <h3 class="tile-title">Photography</h3>
 <p class="tile-text">Brand, product, automotive, property and campaign shoots.</p>
 <div class="tile-foot"><span class="tile-price">From AED 650</span><span class="tile-go">''' + ic('arrow') + '''</span></div>
 </a>
-<a class="tile tile-b tile-photo" href="/pricing/#production" data-reveal style="--d:1">
+<a class="tile tile-b tile-photo" href="/services/videography/" data-reveal style="--d:1">
 <div class="tile-media"><img src="''' + G + '''automotive-08.webp" srcset="''' + T + '''automotive-08.webp 640w, ''' + G + '''automotive-08.webp 1024w" sizes="(max-width: 620px) 100vw, 40vw" width="1024" height="683" alt="" loading="lazy" decoding="async"></div>
 <h3 class="tile-title">Video and Reels</h3>
 <p class="tile-text">Reels, highlight videos and brand films.</p>
 <div class="tile-foot"><span class="tile-price">From AED 650</span><span class="tile-go">''' + ic('arrow') + '''</span></div>
 </a>
-<a class="tile tile-c tile-photo" href="/pricing/#production" data-reveal>
+<a class="tile tile-c tile-photo" href="/services/event-coverage/" data-reveal>
 <div class="tile-media"><img src="''' + T + '''wedding-01.webp" srcset="''' + T + '''wedding-01.webp 640w, ''' + G + '''wedding-01.webp 1568w" sizes="(max-width: 620px) 100vw, 34vw" width="640" height="427" alt="" loading="lazy" decoding="async"></div>
 <h3 class="tile-title">Event coverage</h3>
-<p class="tile-text">Photos and video for launches, activations and celebrations.</p>
+<p class="tile-text">Photos and video for launches, pop-ups, activations and celebrations.</p>
 <div class="tile-foot"><span class="tile-price">From AED 900</span><span class="tile-go">''' + ic('arrow') + '''</span></div>
 </a>
-<a class="tile tile-c" href="/pricing/#marketing" data-reveal style="--d:1">
+<a class="tile tile-c" href="/services/social-media/" data-reveal style="--d:1">
 <div class="tile-art" aria-hidden="true"><div class="art-social">''' + social_cells + '''</div></div>
 <h3 class="tile-title">Social media</h3>
 <p class="tile-text">Content plans, designed posts, captions and scheduling.</p>
 <div class="tile-foot"><span class="tile-price">From AED 1,490 / month</span><span class="tile-go">''' + ic('arrow') + '''</span></div>
 </a>
-<a class="tile tile-c" href="/pricing/#branding" data-reveal style="--d:2">
+<a class="tile tile-c" href="/services/branding/" data-reveal style="--d:2">
 <div class="tile-art" aria-hidden="true"><div class="art-brand"><svg viewBox="0 0 34 15"><use href="#i-logo"/></svg><div class="art-swatches"><i style="background:#D388FF"></i><i style="background:#B9CCFF"></i><i style="background:#0b0b0e"></i></div></div></div>
 <h3 class="tile-title">Branding</h3>
 <p class="tile-text">Logo, colours, type and brand guidelines.</p>
@@ -374,20 +374,21 @@ def home():
     faq_ld = {'@context': 'https://schema.org', '@type': 'FAQPage',
               'mainEntity': [{'@type': 'Question', 'name': q, 'acceptedAnswer': {'@type': 'Answer', 'text': a}} for q, a in FAQ]}
     head = '<link rel="preload" as="image" href="%shero/modelling-01.webp" fetchpriority="high">' % T
-    return page('index.html', 'Nostrix Marketing Services — Made to be seen.',
-                'Nostrix is a UAE creative team for photography, video, reels, social content, event coverage and branding. '
-                'Clear prices and a written quote before booking.',
+    return page('index.html', 'Photography & Videography in Ras Al Khaimah, UAE | Nostrix',
+                'Photography, videography, Reels, event and pop-up coverage, social media and branding in Ras Al Khaimah '
+                'and across the UAE. Clear prices, written quote first.',
                 body, css=['home'], js=['home'], head=head, ld=[ORG_LD, faq_ld])
 
 
 def build_all():
     out = {'index.html': home()}
-    try:
-        import pages_more
-        out.update(pages_more.build())
-    except ImportError:
-        pass
+    import pages_more
+    out.update(pages_more.build())
+    import services
+    out.update(services.build())
     import i18n
     i18n.write(out)
+    import llms
+    llms.build()
     for name, text in out.items():
         print('%-24s %6.1f KB' % (name, len(text.encode('utf-8')) / 1024))

@@ -353,9 +353,23 @@ html[dir="rtl"] input[type="email"], html[dir="rtl"] input[type="tel"] { directi
 .lb-cap { padding: 12px 16px 20px; text-align: center; font-size: 15px; color: rgba(255, 255, 255, .82); }
 @media (max-width: 640px) { .lb-nav { inset-block-start: auto; inset-block-end: 8px; } }
 
+/* ---------- Questions (home and service pages) ---------- */
+.faq { border-block-start: 1px solid var(--line); }
+.faq details { border-block-end: 1px solid var(--line); }
+.faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 22px; font-size: clamp(18px, 2vw, 21px); font-weight: 600; letter-spacing: -.016em; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--fill); position: relative; transition: transform .4s var(--ease-out), background-color .2s; }
+.faq summary i::before, .faq summary i::after { content: ""; position: absolute; inset: 14px 9px; background: currentColor; border-radius: 2px; }
+.faq summary i::after { transform: rotate(90deg); }
+.faq summary:hover i { background: var(--fill-2); }
+.faq details[open] summary i { transform: rotate(45deg); }
+.faq-a { padding-block-end: 24px; color: var(--text-2); max-width: 720px; }
+.faq details[open] .faq-a { animation: fade-up-in .5s var(--ease-out); }
+@keyframes fade-up-in { from { opacity: 0; transform: translateY(-6px); } }
+
 /* ---------- Footer ---------- */
 .footer { background: var(--bg-2); border-block-start: 1px solid var(--line); padding-block: 56px 28px; font-size: 14px; color: var(--text-2); }
-.footer-grid { display: grid; gap: 36px 28px; grid-template-columns: 1.5fr repeat(3, 1fr); }
+.footer-grid { display: grid; gap: 36px 28px; grid-template-columns: 1.4fr repeat(4, 1fr); }
 .footer .brand { margin-block-end: 12px; color: var(--text); }
 .footer h2 { font-size: 13px; font-weight: 600; color: var(--text); margin-block-end: 12px; }
 .footer li + li { margin-block-start: 9px; }

@@ -311,9 +311,9 @@ def pricing():
 </div>
 </dialog>
 ''' + builder_sheet()
-    return page('pricing/index.html', 'Pricing — Nostrix Marketing Services',
-                'Nostrix prices for photography, video, events, monthly content, social media and branding in the UAE. '
-                'Compare packages or build an estimate.', body, css=['pages'], js=['pricing'], ld=[ORG_LD])
+    return page('pricing/index.html', 'Photography, Video & Event Coverage Prices in the UAE | Nostrix',
+                'Packages from AED 650: creator shoots, event and pop-up coverage, monthly content, social media management '
+                'and branding in Ras Al Khaimah and across the UAE.', body, css=['pages'], js=['pricing'], ld=[ORG_LD])
 
 
 # ------------------------------------------------------------------ Portfolio
@@ -474,15 +474,18 @@ def redirect(path, target):
 def sitemap():
     import os
     from build import SITE, ORIGIN
-    rows = [('/', 'weekly', '1.0'), ('/pricing/', 'monthly', '0.9'), ('/portfolio/', 'monthly', '0.9'),
-            ('/review/', 'monthly', '0.5'), ('/privacy/', 'yearly', '0.3'), ('/terms/', 'yearly', '0.3')]
+    from services import SERVICES
+    rows = [('/', 'weekly', '1.0'), ('/services/', 'monthly', '0.9'), ('/pricing/', 'monthly', '0.9'),
+            ('/portfolio/', 'monthly', '0.9')]
+    rows += [('/services/%s/' % s['slug'], 'monthly', '0.8') for s in SERVICES]
+    rows += [('/review/', 'monthly', '0.5'), ('/privacy/', 'yearly', '0.3'), ('/terms/', 'yearly', '0.3')]
     xml = ['<?xml version="1.0" encoding="UTF-8"?>', '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">']
     xml += ['  <url><loc>%s%s</loc><changefreq>%s</changefreq><priority>%s</priority></url>' % (ORIGIN, p, c, pr) for p, c, pr in rows]
     xml.append('</urlset>\n')
     with open(os.path.join(SITE, 'sitemap.xml'), 'w', encoding='utf-8') as f:
         f.write('\n'.join(xml))
     with open(os.path.join(SITE, 'robots.txt'), 'w', encoding='utf-8') as f:
-        f.write('User-agent: *\nAllow: /\nDisallow: /staff/\n\nSitemap: %s/sitemap.xml\n' % ORIGIN)
+        f.write('User-agent: *\nAllow: /\nDisallow: /staff/\nDisallow: /gallery/\n\nSitemap: %s/sitemap.xml\n' % ORIGIN)
 
 
 def build():
@@ -498,13 +501,5 @@ def build():
     }
     redirect('privacy.html', '/privacy/')
     redirect('review.html', '/review/')
-    os_makedirs_services()
     sitemap()
     return out
-
-
-def os_makedirs_services():
-    import os
-    from build import SITE
-    os.makedirs(os.path.join(SITE, 'services'), exist_ok=True)
-    redirect('services/index.html', '/#services')

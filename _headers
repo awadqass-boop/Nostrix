@@ -12,3 +12,6 @@
   Referrer-Policy: no-referrer
   X-Frame-Options: DENY
   X-Content-Type-Options: nosniff
+
+/llms.txt
+  X-Robots-Tag: noindex

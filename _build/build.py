@@ -80,14 +80,31 @@ BOOT = ("(function(){var d=document.documentElement;d.classList.add('js');try{va
         "if(t==='light'||t==='dark')d.dataset.theme=t;if(localStorage.getItem('nostrix_language_v1')==='ar')"
         "{d.lang='ar';d.dir='rtl';d.classList.add('i18n-wait')}}catch(e){}})();")
 
+# Business details for search engines and AI assistants. Keep in step with the visible pages.
+SERVICE_LINKS = [('photography', 'Photography', 650), ('event-coverage', 'Event coverage', 900),
+                 ('videography', 'Video and Reels', 650), ('social-media', 'Social media', 1490),
+                 ('branding', 'Branding', 1490)]
 ORG_LD = {
-    '@context': 'https://schema.org', '@type': 'ProfessionalService', 'name': 'Nostrix Marketing Services',
+    '@context': 'https://schema.org', '@type': 'ProfessionalService', '@id': ORIGIN + '/#business',
+    'name': 'Nostrix Marketing Services', 'alternateName': ['Nostrix', 'نوستريكس'],
     'url': ORIGIN + '/', 'logo': ORIGIN + '/logo.png', 'image': ORIGIN + '/assets/img/og.jpg',
-    'email': EMAIL, 'telephone': '+971561195226', 'areaServed': 'United Arab Emirates',
-    'address': {'@type': 'PostalAddress', 'streetAddress': 'AURAK, Building H, Office 15',
-                'addressLocality': 'Ras Al Khaimah', 'addressCountry': 'AE'},
+    'email': EMAIL, 'telephone': '+971561195226', 'priceRange': 'AED 650+', 'currenciesAccepted': 'AED',
+    'address': {'@type': 'PostalAddress',
+                'streetAddress': 'AURAK (American University of Ras Al Khaimah), Building H, Office 15',
+                'addressLocality': 'Ras Al Khaimah', 'addressRegion': 'Ras Al Khaimah', 'addressCountry': 'AE'},
+    'hasMap': MAPS.replace('&amp;', '&'),
+    'areaServed': [{'@type': 'City', 'name': n} for n in
+                   ('Ras Al Khaimah', 'Umm Al Quwain', 'Ajman', 'Sharjah', 'Dubai', 'Abu Dhabi', 'Al Ain')]
+                  + [{'@type': 'Country', 'name': 'United Arab Emirates'}],
+    'contactPoint': {'@type': 'ContactPoint', 'telephone': '+971561195226', 'email': EMAIL,
+                     'contactType': 'customer service', 'availableLanguage': ['English', 'Arabic']},
     'sameAs': [IG, TT],
-    'description': 'Photography, videography, social content, event coverage and branding for brands in the UAE.',
+    'description': 'Photography, videography, event and pop-up coverage, social media management and branding '
+                   'in Ras Al Khaimah and across the UAE.',
+    'hasOfferCatalog': {'@type': 'OfferCatalog', 'name': 'Services', 'itemListElement': [
+        {'@type': 'Offer', 'itemOffered': {'@type': 'Service', 'name': name, 'url': '%s/services/%s/' % (ORIGIN, slug)},
+         'priceSpecification': {'@type': 'PriceSpecification', 'minPrice': low, 'priceCurrency': 'AED'}}
+        for slug, name, low in SERVICE_LINKS]},
 }
 
 
@@ -101,7 +118,7 @@ def nav():
 <div class="wrap nav-in">
 ''' + brand() + '''
 <nav class="nav-links" id="menu" aria-label="Primary navigation">
-<a href="/#services">Services</a>
+<a href="/services/">Services</a>
 <a href="/portfolio/">Work</a>
 <a href="/pricing/">Pricing</a>
 <a href="/#social">Social</a>
@@ -137,9 +154,15 @@ def footer():
 </div>
 </div>
 <div>
+<h2>Services</h2>
+<ul>
+''' + '\n'.join('<li><a href="/services/%s/">%s</a></li>' % (slug, name) for slug, name, _ in SERVICE_LINKS) + '''
+</ul>
+</div>
+<div>
 <h2>Explore</h2>
 <ul>
-<li><a href="/#services">Services</a></li>
+<li><a href="/services/">All services</a></li>
 <li><a href="/portfolio/">Portfolio</a></li>
 <li><a href="/pricing/">Pricing</a></li>
 <li><a href="/review/">Leave a review</a></li>

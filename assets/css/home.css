@@ -218,20 +218,6 @@ html[dir="rtl"] .steps::after { transform-origin: right center; }
 .review footer > * { justify-self: start; }
 .review footer a { color: var(--link); text-decoration: none; }
 
-/* ---------- FAQ ---------- */
-.faq { border-block-start: 1px solid var(--line); }
-.faq details { border-block-end: 1px solid var(--line); }
-.faq summary { list-style: none; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 20px; padding-block: 22px; font-size: clamp(18px, 2vw, 21px); font-weight: 600; letter-spacing: -.016em; }
-.faq summary::-webkit-details-marker { display: none; }
-.faq summary i { flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--fill); position: relative; transition: transform .4s var(--ease-out), background-color .2s; }
-.faq summary i::before, .faq summary i::after { content: ""; position: absolute; inset: 14px 9px; background: currentColor; border-radius: 2px; }
-.faq summary i::after { transform: rotate(90deg); }
-.faq summary:hover i { background: var(--fill-2); }
-.faq details[open] summary i { transform: rotate(45deg); }
-.faq-a { padding-block-end: 24px; color: var(--text-2); max-width: 720px; }
-.faq details[open] .faq-a { animation: fade-up-in .5s var(--ease-out); }
-@keyframes fade-up-in { from { opacity: 0; transform: translateY(-6px); } }
-
 /* ---------- Contact ---------- */
 .contact { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(28px, 5vw, 72px); align-items: start; }
 .contact-side { position: sticky; inset-block-start: calc(var(--nav-h) + 28px); }
